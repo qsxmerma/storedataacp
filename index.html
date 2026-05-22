@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品 ACP/SN 查询系统</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f5f5f7;
+    margin: 0;
+    padding: 20px;
+}
+.container {
+    max-width: 1200px;
+    margin: auto;
+}
+h1 {
+    text-align: center;
+    margin-bottom: 30px;
+}
+.search-box {
+    margin-bottom: 20px;
+}
+input {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    border-radius: 12px;
+    border: 1px solid #ccc;
+}
+.card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+}
+.product-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+.meta {
+    color: #666;
+    margin-bottom: 10px;
+}
+.code-block {
+    padding: 12px;
+    border-radius: 10px;
+    background: #fafafa;
+    margin-top: 15px;
+    border: 1px solid #eee;
+}
+svg {
+    margin-top: 10px;
+    width: 100%;
+    max-width: 420px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>商品 ACP/SN 查询系统</h1>
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="输入产品名称 / 产品编码 / ACP 编码">
+    </div>
+    <div id="results"></div>
+</div>
+
+<script>
+// 已写死你的阿里云OSS JSON地址
+const JSON_URL = "https://shopstockdata.oss-cn-beijing.aliyuncs.com/products_inventory.json";
+
+let products = [];
+const resultsDiv = document.getElementById("results");
+const searchInput = document.getElementById("searchInput");
+
+fetch(JSON_URL)
+.then(res => res.json())
+.then(data => {
+    products = data;
+    renderResults(products);
+})
+.catch(err => {
+    resultsDiv.innerHTML = "<p>加载数据失败，请检查阿里云文件权限与跨域设置</p>";
+});
+
+function renderResults(data) {
+    resultsDiv.innerHTML = "";
+    if (!data.length) {
+        resultsDiv.innerHTML = "<p>未找到相关商品</p>";
+        return;
+    }
+    data.forEach((p, idx) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        let codesHtml = "";
+        p.acp_sn_codes.forEach((code, i) => {
+            const id = `bc-${idx}-${i}`;
+            codesHtml += `<div class="code-block"><strong>${code}</strong><svg id="${id}"></svg></div>`;
+        });
+        card.innerHTML = `
+            <div class="product-title">${p.product_name}</div>
+            <div class="meta">产品编码：${p.product_code}</div>
+            <div class="meta">可用库存：${p.available_quantity}</div>
+            ${codesHtml}
+        `;
+        resultsDiv.appendChild(card);
+        p.acp_sn_codes.forEach((code, i) => {
+            JsBarcode(`#bc-${idx}-${i}`, code, {format:"CODE128", height:60});
+        });
+    });
+}
+
+searchInput.addEventListener("input", () => {
+    const key = searchInput.value.toLowerCase();
+    const filtered = products.filter(p => 
+        p.product_name.toLowerCase().includes(key)
+        || p.product_code.toLowerCase().includes(key)
+        || p.acp_sn_codes.some(c => c.toLowerCase().includes(key))
+    );
+    renderResults(filtered);
+});
+</script>
+</body>
+</html>
